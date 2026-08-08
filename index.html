@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Research Article Critique & Improvement Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- PDF.js for parsing PDF documents -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    </script>
+    <!-- Mammoth.js for parsing Word (.docx) documents -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <!-- jsPDF for exporting reports as PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(12px);
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 15px rgba(59, 130, 246, 0.3); }
+            50% { box-shadow: 0 0 30px rgba(59, 130, 246, 0.6); }
+        }
+        .animate-glow {
+            animation: pulseGlow 3s infinite;
+        }
+        .dragover {
+            border-color: #3b82f6 !important;
+            background-color: rgba(59, 130, 246, 0.08) !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-blue-500 selection:text-white">
+
+    <header class="border-b border-slate-800 bg-slate-950/80 sticky top-0 z-50 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/30">
+                    <i data-lucide="microscope" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">ScholarCritique AI</h1>
+                    <p class="text-xs text-slate-400">Rigorous Peer-Review & Improvement Engine</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-3">
+                <span id="apiStatus" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5 animate-pulse"></span> Ready for Analysis
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        <!-- Left Panel: Input & Settings -->
+        <section class="lg:col-span-5 flex flex-col space-y-6">
+            <div class="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-6 shadow-xl flex flex-col flex-1">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg font-semibold text-white flex items-center gap-2">
+                        <i data-lucide="file-text" class="w-5 h-5 text-blue-400"></i> Manuscript Input
+                    </h2>
+                    <button onclick="loadSampleText()" class="text-xs text-blue-400 hover:text-blue-300 underline transition-colors">
+                        Load Sample Article
+                    </button>
+                </div>
+
+                <!-- NEW: File Upload Dropzone -->
+                <div class="mb-5">
+                    <label class="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1.5">Upload Manuscript File (PDF, DOCX, TXT)</label>
+                    <div id="dropZone" 
+                         ondragover="handleDragOver(event)" 
+                         ondragleave="handleDragLeave(event)" 
+                         ondrop="handleDrop(event)"
+                         onclick="document.getElementById('fileInput').click()"
+                         class="border-2 border-dashed border-slate-700 hover:border-blue-500 bg-slate-950/40 hover:bg-slate-900/60 rounded-xl p-5 text-center cursor-pointer transition-all flex flex-col items-center justify-center">
+                        <input type="file" id="fileInput" accept=".pdf,.docx,.txt" class="hidden" onchange="handleFileSelect(event)">
+                        <div class="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 mb-2">
+                            <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+                        </div>
+                        <p class="text-xs font-medium text-slate-200 mb-0.5" id="uploadLabel">Click to upload or drag & drop</p>
+                        <p class="text-[10px] text-slate-400">Supports PDF, Word (.docx), and Text (.txt)</p>
+                    </div>
+                </div>
+
+                <!-- Field: Article Title -->
+                <div class="mb-4">
+                    <label class="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1.5">Article Title</label>
+                    <input type="text" id="articleTitle" placeholder="e.g., Deep Learning Approaches for Early Detection of..." 
+                           class="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all">
+                </div>
+
+                <!-- Field: Discipline / Field -->
+                <div class="mb-4">
+                    <label class="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1.5">Research Field / Domain</label>
+                    <select id="researchField" class="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-blue-500 transition-all">
+                        <option value="Computer Science & AI">Computer Science & AI</option>
+                        <option value="Medicine & Clinical Trials">Medicine & Clinical Trials</option>
+                        <option value="Social Sciences & Psychology">Social Sciences & Psychology</option>
+                        <option value="Economics & Finance">Economics & Finance</option>
+                        <option value="Natural Sciences & Engineering">Natural Sciences & Engineering</option>
+                        <option value="General Academic / Interdisciplinary">General Academic / Interdisciplinary</option>
+                    </select>
+                </div>
+
+                <!-- Field: Article Text / Abstract / Body -->
+                <div class="mb-6 flex-1 flex flex-col">
+                    <label class="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1.5">Article Content / Draft (Abstract, Intro, Methods, Results, Discussion)</label>
+                    <textarea id="articleContent" rows="10" placeholder="Paste your research draft, abstract, or detailed summary here..."
+                              class="w-full flex-1 bg-slate-900/80 border border-slate-700 rounded-xl p-4 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all resize-none"></textarea>
+                </div>
+
+                <!-- Analyze Button -->
+                <button id="analyzeBtn" onclick="analyzeArticle()" 
+                        class="w-full py-3.5 px-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold rounded-xl shadow-lg shadow-blue-600/30 transition-all transform active:scale-[0.98] flex items-center justify-center gap-2">
+                    <i data-lucide="sparkles" class="w-5 h-5"></i> Run Peer-Review & Critique
+                </button>
+            </div>
+        </section>
+
+        <!-- Right Panel: Results & Critique Dashboard -->
+        <section class="lg:col-span-7 flex flex-col space-y-6">
+            
+            <!-- Default / Empty State -->
+            <div id="emptyState" class="bg-slate-800/40 border border-slate-700/50 rounded-2xl p-12 text-center flex flex-col items-center justify-center flex-1 min-h-[500px]">
+                <div class="w-20 h-20 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center mb-4 text-slate-500">
+                    <i data-lucide="shield-alert" class="w-10 h-10"></i>
+                </div>
+                <h3 class="text-xl font-semibold text-white mb-2">No Critique Generated Yet</h3>
+                <p class="text-slate-400 max-w-md text-sm mb-6">
+                    Upload your research document (PDF, Word, or TXT) or paste your draft on the left and click <strong>Run Peer-Review & Critique</strong> to uncover hidden methodological flaws and precise corrections.
+                </p>
+                <div class="flex flex-wrap gap-3 justify-center text-xs text-slate-400">
+                    <span class="bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700">Methodological Flaws</span>
+                    <span class="bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700">Statistical Gaps</span>
+                    <span class="bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700">Actionable Fixes</span>
+                </div>
+            </div>
+
+            <!-- Loading State -->
+            <div id="loadingState" class="hidden bg-slate-800/40 border border-slate-700/50 rounded-2xl p-12 text-center flex flex-col items-center justify-center flex-1 min-h-[500px]">
+                <div class="relative mb-6">
+                    <div class="w-20 h-20 rounded-full border-4 border-blue-500/20 border-t-blue-500 animate-spin"></div>
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <i data-lucide="cpu" class="w-8 h-8 text-blue-400 animate-pulse"></i>
+                    </div>
+                </div>
+                <h3 class="text-xl font-semibold text-white mb-2">Analyzing Manuscript...</h3>
+                <p id="loadingStatusText" class="text-slate-400 text-sm animate-pulse">Evaluating methodology, statistical validity, and literature gaps...</p>
+            </div>
+
+            <!-- Results Dashboard -->
+            <div id="resultsContainer" class="hidden flex flex-col space-y-6 flex-1">
+                
+                <!-- Overview Card -->
+                <div class="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-6 shadow-xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 uppercase tracking-wide">Review Summary</span>
+                            <h2 id="resTitle" class="text-xl font-bold text-white mt-2">Article Evaluation Report</h2>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-xs text-slate-400 mb-1">Rigor Score</div>
+                            <div id="resScore" class="text-2xl font-black text-amber-400">--/10</div>
+                        </div>
+                    </div>
+                    <p id="resOverview" class="text-slate-300 text-sm leading-relaxed mb-6"></p>
+
+                    <!-- Narrative, Methods & Limitations Deep-Dive Grid -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-slate-700/60">
+                        <div class="bg-slate-900/60 border border-slate-700/60 rounded-xl p-4">
+                            <h4 class="text-xs font-bold text-indigo-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                                <i data-lucide="layout" class="w-4 h-4"></i> Narrative & Organization
+                            </h4>
+                            <p id="resNarrative" class="text-slate-300 text-xs leading-relaxed">Evaluation of structural flow, logical transitions, and coherence will appear here.</p>
+                        </div>
+                        <div class="bg-slate-900/60 border border-slate-700/60 rounded-xl p-4">
+                            <h4 class="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                                <i data-lucide="cpu" class="w-4 h-4"></i> Methods & Validity
+                            </h4>
+                            <p id="resMethods" class="text-slate-300 text-xs leading-relaxed">Evaluation of research design, data integrity, and analytical rigor will appear here.</p>
+                        </div>
+                        <div class="bg-slate-900/60 border border-slate-700/60 rounded-xl p-4">
+                            <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                                <i data-lucide="shield-alert" class="w-4 h-4"></i> Study Limitations
+                            </h4>
+                            <p id="resLimitations" class="text-slate-300 text-xs leading-relaxed">Critical review of study boundaries, unaddressed biases, and generalizability will appear here.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabs for Shortcomings, Typos & Corrections -->
+                <div class="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-6 shadow-xl flex-1 flex flex-col">
+                    <div class="flex flex-wrap border-b border-slate-700 mb-6 gap-2">
+                        <button onclick="switchTab('shortcomings')" id="tabShortcomings" class="pb-3 px-4 font-semibold text-sm border-b-2 border-red-500 text-white transition-all flex items-center gap-2">
+                            <i data-lucide="alert-triangle" class="w-4 h-4 text-red-400"></i> Shortcomings (<span id="countShortcomings">0</span>)
+                        </button>
+                        <button onclick="switchTab('typos')" id="tabTypos" class="pb-3 px-4 font-semibold text-sm border-b-2 border-transparent text-slate-400 hover:text-white transition-all flex items-center gap-2">
+                            <i data-lucide="spell-check" class="w-4 h-4 text-amber-400"></i> Typographical Errors (<span id="countTypos">0</span>)
+                        </button>
+                        <button onclick="switchTab('corrections')" id="tabCorrections" class="pb-3 px-4 font-semibold text-sm border-b-2 border-transparent text-slate-400 hover:text-white transition-all flex items-center gap-2">
+                            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i> How to Correct Them (<span id="countCorrections">0</span>)
+                        </button>
+                    </div>
+
+                    <!-- Shortcomings Panel -->
+                    <div id="panelShortcomings" class="space-y-4 flex-1">
+                        <!-- Dynamic list of shortcomings -->
+                    </div>
+
+                    <!-- Typographical Errors Panel -->
+                    <div id="panelTypos" class="space-y-4 flex-1 hidden">
+                        <!-- Dynamic list of typos -->
+                    </div>
+
+                    <!-- Corrections Panel -->
+                    <div id="panelCorrections" class="space-y-4 flex-1 hidden">
+                        <!-- Dynamic list of corrections -->
+                    </div>
+                </div>
+
+                <!-- Export & Action bar -->
+                <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-800/40 border border-slate-700/50 rounded-xl p-4">
+                    <span class="text-xs text-slate-400 flex items-center gap-1.5">
+                        <i data-lucide="info" class="w-4 h-4 text-blue-400"></i> Ready to upgrade your paper for top-tier submission.
+                    </span>
+                    <div class="flex items-center gap-2">
+                        <button onclick="exportReport()" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-2">
+                            <i data-lucide="download" class="w-4 h-4"></i> Export Markdown
+                        </button>
+                        <button onclick="exportReportPDF()" class="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-2 shadow-lg shadow-blue-600/20">
+                            <i data-lucide="file-text" class="w-4 h-4"></i> Download PDF
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        let currentAnalysisData = null;
+
+        // Sample article for quick test
+        function loadSampleText() {
+            document.getElementById('articleTitle').value = "A Machine Learning Approach to Predict Customer Churn in Telecoms using Random Forest";
+            document.getElementById('researchField').value = "Computer Science & AI";
+            document.getElementById('articleContent').value = `Abstract: Customer churn is a major challenge in telecommunications. In this study, we propose a Random Forest classifier to predict churn on a public dataset of 5,000 customers. We split the data 80-20 for training and testing. Our model achieved an accuracy of 94% and an AUC of 0.91. We conclude that machine learning can effectively predict churn without requiring complex feature engineering.
+
+Introduction: Telecommunications companies lose millions annually due to churn. Early prediction allows retention teams to intervene. Prior studies have used logistic regression and SVMs. Here, we investigate Random Forest.
+
+Methodology: We downloaded the Telco Customer Churn dataset from Kaggle. Missing values in total charges were dropped. Categorical variables were one-hot encoded. We trained a standard Random Forest classifier with default hyperparameters in Scikit-Learn.
+
+Results: The model obtained 94% accuracy. Precision was 0.88 and Recall was 0.82. Feature importance showed that tenure and monthly charges were the top predictors.
+
+Discussion: Our results confirm that Random Forest is powerful. Limitations include relying on a single public dataset and not tuning hyperparameters thoroughly.`;
+            document.getElementById('uploadLabel').textContent = "Sample loaded successfully";
+            showNotification("Sample article loaded successfully!", "success");
+        }
+
+        // Drag and drop handlers
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.currentTarget.classList.add('dragover');
+        }
+
+        function handleDragLeave(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.currentTarget.classList.remove('dragover');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.currentTarget.classList.remove('dragover');
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                processFile(e.dataTransfer.files[0]);
+            }
+        }
+
+        function handleFileSelect(e) {
+            if (e.target.files && e.target.files.length > 0) {
+                processFile(e.target.files[0]);
+            }
+        }
+
+        // File parsing router (.pdf, .docx, .txt) - marked async to allow await calls
+        async function processFile(file) {
+            const fileName = file.name;
+            const fileExt = fileName.split('.').pop().toLowerCase();
+            document.getElementById('uploadLabel').textContent = `Processing: ${fileName}...`;
+
+            // Auto-fill title from filename if empty
+            const titleField = document.getElementById('articleTitle');
+            if (!titleField.value) {
+                const cleanName = fileName.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ");
+                titleField.value = cleanName.charAt(0).toUpperCase() + cleanName.slice(1);
+            }
+
+            try {
+                if (fileExt === 'txt') {
+                    const text = await file.text();
+                    document.getElementById('articleContent').value = text;
+                    document.getElementById('uploadLabel').textContent = fileName;
+                    showNotification("Text file loaded successfully!", "success");
+                } 
+                else if (fileExt === 'docx') {
+                    const arrayBuffer = await file.arrayBuffer();
+                    const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+                    document.getElementById('articleContent').value = result.value;
+                    document.getElementById('uploadLabel').textContent = fileName;
+                    showNotification("Word document (.docx) parsed successfully!", "success");
+                } 
+                else if (fileExt === 'pdf') {
+                    const arrayBuffer = await file.arrayBuffer();
+                    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+                    const pdfDoc = await loadingTask.promise;
+                    let fullText = "";
+                    
+                    for (let i = 1; i <= pdfDoc.numPages; i++) {
+                        const page = await pdfDoc.getPage(i);
+                        const textContent = await page.getTextContent();
+                        const pageText = textContent.items.map(item => item.str).join(' ');
+                        fullText += `[Page ${i}]\n` + pageText + "\n\n";
+                    }
+
+                    document.getElementById('articleContent').value = fullText;
+                    document.getElementById('uploadLabel').textContent = fileName;
+                    showNotification(`PDF parsed successfully (${pdfDoc.numPages} pages)!`, "success");
+                } 
+                else {
+                    showNotification("Unsupported file format. Please upload PDF, Word (.docx), or TXT.", "error");
+                    document.getElementById('uploadLabel').textContent = "Click to upload or drag & drop";
+                }
+            } catch (err) {
+                console.error(err);
+                showNotification("Failed to parse file. Please try pasting text instead.", "error");
+                document.getElementById('uploadLabel').textContent = "Click to upload or drag & drop";
+            }
+        }
+
+        // Notification toast helper
+        function showNotification(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl text-sm font-medium shadow-2xl flex items-center gap-2 transition-all transform translate-y-0 ${
+                type === 'success' ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-white border border-slate-700'
+            }`;
+            toast.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle' : 'bell'}" class="w-4 h-4"></i> ${message}`;
+            document.body.appendChild(toast);
+            lucide.createIcons();
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Switch tabs in results
+        function switchTab(tab) {
+            const btnShort = document.getElementById('tabShortcomings');
+            const btnTypos = document.getElementById('tabTypos');
+            const btnCorr = document.getElementById('tabCorrections');
+            
+            const panelShort = document.getElementById('panelShortcomings');
+            const panelTypos = document.getElementById('panelTypos');
+            const panelCorr = document.getElementById('panelCorrections');
+
+            // Reset all
+            btnShort.className = "pb-3 px-4 font-semibold text-sm border-b-2 border-transparent text-slate-400 hover:text-white transition-all flex items-center gap-2";
+            btnTypos.className = "pb-3 px-4 font-semibold text-sm border-b-2 border-transparent text-slate-400 hover:text-white transition-all flex items-center gap-2";
+            btnCorr.className = "pb-3 px-4 font-semibold text-sm border-b-2 border-transparent text-slate-400 hover:text-white transition-all flex items-center gap-2";
+            
+            panelShort.classList.add('hidden');
+            panelTypos.classList.add('hidden');
+            panelCorr.classList.add('hidden');
+
+            if (tab === 'shortcomings') {
+                btnShort.className = "pb-3 px-4 font-semibold text-sm border-b-2 border-red-500 text-white transition-all flex items-center gap-2";
+                panelShort.classList.remove('hidden');
+            } else if (tab === 'typos') {
+                btnTypos.className = "pb-3 px-4 font-semibold text-sm border-b-2 border-amber-500 text-white transition-all flex items-center gap-2";
+                panelTypos.classList.remove('hidden');
+            } else {
+                btnCorr.className = "pb-3 px-4 font-semibold text-sm border-b-2 border-emerald-500 text-white transition-all flex items-center gap-2";
+                panelCorr.classList.remove('hidden');
+            }
+        }
+
+        // Main Analysis function using Gemini API with structured JSON output
+        async function analyzeArticle() {
+            const title = document.getElementById('articleTitle').value.trim();
+            const field = document.getElementById('researchField').value;
+            const content = document.getElementById('articleContent').value.trim();
+
+            if (!content) {
+                showNotification("Please upload a file or paste manuscript content to analyze.", "error");
+                return;
+            }
+
+            // UI State transitions
+            document.getElementById('emptyState').classList.add('hidden');
+            document.getElementById('resultsContainer').classList.add('hidden');
+            document.getElementById('loadingState').classList.remove('hidden');
+            document.getElementById('analyzeBtn').disabled = true;
+
+            const loadingTexts = [
+                "Parsing academic structure and arguments...",
+                "Evaluating narrative flow and article organization...",
+                "Analyzing research methodology and data validity...",
+                "Scanning for typographical errors & formulating peer-review critiques..."
+            ];
+            
+            let textIdx = 0;
+            const loadingInterval = setInterval(() => {
+                textIdx = (textIdx + 1) % loadingTexts.length;
+                const statusEl = document.getElementById('loadingStatusText');
+                if (statusEl) statusEl.textContent = loadingTexts[textIdx];
+            }, 2500);
+
+            const systemPrompt = `You are an elite peer reviewer, journal editor, and methodological expert for high-impact academic journals in ${field}. Your task is to perform a rigorous critical analysis of the submitted research article. You must provide specific, detailed expert critique on the "Narrative & Organization" (structural coherence, argumentation flow, paragraph transitions), the "Methods & Methodology" (research design, analytical framework, statistical or experimental validity), and the "Study Limitations & Scope" (evaluating unacknowledged biases, boundary conditions, generalizability bounds, and confounding variables). Additionally, identify shortcomings, typographical errors, and actionable corrections with precise page and line number citations.`;
+
+            const userPrompt = `Analyze the following research article and provide a rigorous critique including narrative/organization assessment, methodology evaluation, and study limitation commentary.
+
+Title: ${title || "Untitled Research Article"}
+Field: ${field}
+Content / Draft:
+${content}
+
+You must return your response strictly as a JSON object matching this schema:
+{
+  "articleTitle": "string",
+  "rigorScore": "number (out of 10)",
+  "overviewSummary": "string (A comprehensive 3-4 sentence peer-review summary)",
+  "narrativeOrganizationComment": "string (Detailed peer review feedback specifically addressing narrative structure, flow of arguments, section ordering, and manuscript coherence)",
+  "methodsComment": "string (Detailed peer review feedback specifically evaluating research methods, experimental design, analytical approaches, validity, and potential methodological biases)",
+  "limitationsComment": "string (Detailed peer review commentary specifically critiquing the study limitations, boundary conditions, external validity, sample representation, and unaddressed confounders)",
+  "shortcomings": [
+    {
+      "category": "string (e.g., Methodology, Sample Size, Statistical Analysis, Literature Gap, Validity)",
+      "title": "string (Concise title of the shortcoming)",
+      "description": "string (Detailed explanation of why this is a flaw or limitation)",
+      "severity": "string (High, Medium, or Low)",
+      "pageNumber": "string (e.g., Page 2)",
+      "lineNumber": "string (e.g., Line 45)"
+    }
+  ],
+  "typographicalErrors": [
+    {
+      "errorType": "string (e.g., Spelling, Grammar, Punctuation, Formatting)",
+      "faultyText": "string (The incorrect phrase or sentence)",
+      "suggestedFix": "string (The corrected version)",
+      "explanation": "string (Why this needs correction)",
+      "pageNumber": "string (e.g., Page 1)",
+      "lineNumber": "string (e.g., Line 12)"
+    }
+  ],
+  "corrections": [
+    {
+      "category": "string",
+      "title": "string (Concise title of the corrective action)",
+      "actionPlan": "string (Step-by-step instructions on how the researcher should fix or rewrite this part)",
+      "pageNumber": "string (e.g., Page 2)",
+      "lineNumber": "string (e.g., Lines 45-52)"
+    }
+  ]
+}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userPrompt }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            articleTitle: { type: "STRING" },
+                            rigorScore: { type: "STRING" },
+                            overviewSummary: { type: "STRING" },
+                            narrativeOrganizationComment: { type: "STRING" },
+                            methodsComment: { type: "STRING" },
+                            limitationsComment: { type: "STRING" },
+                            shortcomings: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        category: { type: "STRING" },
+                                        title: { type: "STRING" },
+                                        description: { type: "STRING" },
+                                        severity: { type: "STRING" },
+                                        pageNumber: { type: "STRING" },
+                                        lineNumber: { type: "STRING" }
+                                    },
+                                    propertyOrdering: ["category", "title", "description", "severity", "pageNumber", "lineNumber"]
+                                }
+                            },
+                            typographicalErrors: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        errorType: { type: "STRING" },
+                                        faultyText: { type: "STRING" },
+                                        suggestedFix: { type: "STRING" },
+                                        explanation: { type: "STRING" },
+                                        pageNumber: { type: "STRING" },
+                                        lineNumber: { type: "STRING" }
+                                    },
+                                    propertyOrdering: ["errorType", "faultyText", "suggestedFix", "explanation", "pageNumber", "lineNumber"]
+                                }
+                            },
+                            corrections: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        category: { type: "STRING" },
+                                        title: { type: "STRING" },
+                                        actionPlan: { type: "STRING" },
+                                        pageNumber: { type: "STRING" },
+                                        lineNumber: { type: "STRING" }
+                                    },
+                                    propertyOrdering: ["category", "title", "actionPlan", "pageNumber", "lineNumber"]
+                                }
+                            }
+                        },
+                        propertyOrdering: ["articleTitle", "rigorScore", "overviewSummary", "narrativeOrganizationComment", "methodsComment", "limitationsComment", "shortcomings", "typographicalErrors", "corrections"]
+                    }
+                }
+            };
+
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            // Execute with exponential backoff retry logic
+            let response = null;
+            let retries = 3;
+            let delay = 1000;
+
+            while (retries > 0) {
+                try {
+                    const res = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (res.ok) {
+                        response = await res.json();
+                        break;
+                    }
+                } catch (err) {
+                    // silent retry
+                }
+                retries--;
+                await new Promise(resolve => setTimeout(resolve, delay));
+                delay *= 2;
+            }
+
+            clearInterval(loadingInterval);
+            document.getElementById('loadingState').classList.add('hidden');
+            document.getElementById('analyzeBtn').disabled = false;
+
+            if (response && response.candidates && response.candidates[0]?.content?.parts[0]?.text) {
+                try {
+                    const jsonText = response.candidates[0].content.parts[0].text;
+                    currentAnalysisData = JSON.parse(jsonText);
+                    renderResults(currentAnalysisData);
+                    showNotification("Peer-review analysis completed successfully!", "success");
+                } catch (parseErr) {
+                    showNotification("Failed to parse analysis response. Please try again.", "error");
+                    document.getElementById('emptyState').classList.remove('hidden');
+                }
+            } else {
+                showNotification("Network or API error occurred. Please check your connection.", "error");
+                document.getElementById('emptyState').classList.remove('hidden');
+            }
+        }
+
+        // Render results into the UI
+        function renderResults(data) {
+            document.getElementById('resTitle').textContent = data.articleTitle || "Manuscript Evaluation Report";
+            document.getElementById('resScore').textContent = (data.rigorScore || "7.5") + "/10";
+            document.getElementById('resOverview').textContent = data.overviewSummary || "Analysis complete.";
+            document.getElementById('resNarrative').textContent = data.narrativeOrganizationComment || "No narrative commentary provided.";
+            document.getElementById('resMethods').textContent = data.methodsComment || "No methods commentary provided.";
+            document.getElementById('resLimitations').textContent = data.limitationsComment || "No study limitations commentary provided.";
+
+            // Render Shortcomings
+            const shortContainer = document.getElementById('panelShortcomings');
+            const typosContainer = document.getElementById('panelTypos');
+            const corrContainer = document.getElementById('panelCorrections');
+            
+            document.getElementById('countShortcomings').textContent = data.shortcomings?.length || 0;
+            document.getElementById('countTypos').textContent = data.typographicalErrors?.length || 0;
+            document.getElementById('countCorrections').textContent = data.corrections?.length || 0;
+
+            // 1. Shortcomings
+            shortContainer.innerHTML = '';
+            if (data.shortcomings && data.shortcomings.length > 0) {
+                data.shortcomings.forEach((item, idx) => {
+                    const sevColor = item.severity?.toLowerCase() === 'high' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
+                                     item.severity?.toLowerCase() === 'medium' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' : 
+                                     'bg-blue-500/10 text-blue-400 border-blue-500/20';
+                    
+                    const locationBadge = (item.pageNumber || item.lineNumber) ? `
+                        <div class="flex items-center gap-1.5 mt-2 text-[11px] text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-lg w-fit border border-blue-500/20">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                            <span>Location: <strong>${item.pageNumber || 'N/A'}</strong> | <strong>${item.lineNumber || 'N/A'}</strong></span>
+                        </div>
+                    ` : '';
+
+                    const div = document.createElement('div');
+                    div.className = "bg-slate-900/60 border border-slate-700/60 rounded-xl p-4 transition-all hover:border-slate-600";
+                    div.innerHTML = `
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700">${item.category || 'General'}</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-full border ${sevColor}">${item.severity || 'Moderate'} Priority</span>
+                        </div>
+                        <h4 class="font-semibold text-white text-sm mb-1">${idx + 1}. ${item.title}</h4>
+                        <p class="text-slate-300 text-xs leading-relaxed mb-2">${item.description}</p>
+                        ${locationBadge}
+                    `;
+                    shortContainer.appendChild(div);
+                });
+            } else {
+                shortContainer.innerHTML = '<p class="text-slate-400 text-sm text-center py-8">No significant shortcomings detected.</p>';
+            }
+
+            // 2. Typographical Errors
+            typosContainer.innerHTML = '';
+            if (data.typographicalErrors && data.typographicalErrors.length > 0) {
+                data.typographicalErrors.forEach((item, idx) => {
+                    const locationBadge = (item.pageNumber || item.lineNumber) ? `
+                        <div class="flex items-center gap-1.5 mb-2 text-[11px] text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-lg w-fit border border-amber-500/20">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                            <span>Location: <strong>${item.pageNumber || 'N/A'}</strong> | <strong>${item.lineNumber || 'N/A'}</strong></span>
+                        </div>
+                    ` : '';
+
+                    const div = document.createElement('div');
+                    div.className = "bg-slate-900/60 border border-slate-700/60 rounded-xl p-4 transition-all hover:border-slate-600";
+                    div.innerHTML = `
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20">${item.errorType || 'Typo/Grammar'}</span>
+                        </div>
+                        ${locationBadge}
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-2">
+                            <div class="bg-red-500/5 border border-red-500/20 p-2.5 rounded-lg">
+                                <span class="text-[10px] uppercase font-bold text-red-400 block mb-1">Original / Faulty:</span>
+                                <p class="text-xs text-red-200 font-mono">"${item.faultyText}"</p>
+                            </div>
+                            <div class="bg-emerald-500/5 border border-emerald-500/20 p-2.5 rounded-lg">
+                                <span class="text-[10px] uppercase font-bold text-emerald-400 block mb-1">Suggested Correction:</span>
+                                <p class="text-xs text-emerald-200 font-mono">"${item.suggestedFix}"</p>
+                            </div>
+                        </div>
+                        <p class="text-slate-300 text-xs leading-relaxed">${item.explanation}</p>
+                    `;
+                    typosContainer.appendChild(div);
+                });
+            } else {
+                typosContainer.innerHTML = '<p class="text-slate-400 text-sm text-center py-8">No typographical or grammatical errors detected.</p>';
+            }
+
+            // 3. Corrections
+            corrContainer.innerHTML = '';
+            if (data.corrections && data.corrections.length > 0) {
+                data.corrections.forEach((item, idx) => {
+                    const locationBadge = (item.pageNumber || item.lineNumber) ? `
+                        <div class="flex items-center gap-1.5 mb-2 text-[11px] text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg w-fit border border-emerald-500/20">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                            <span>Target Location: <strong>${item.pageNumber || 'N/A'}</strong> | <strong>${item.lineNumber || 'N/A'}</strong></span>
+                        </div>
+                    ` : '';
+
+                    const div = document.createElement('div');
+                    div.className = "bg-slate-900/60 border border-slate-700/60 rounded-xl p-4 transition-all hover:border-slate-600";
+                    div.innerHTML = `
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">${item.category || 'Action Item'}</span>
+                        </div>
+                        <h4 class="font-semibold text-white text-sm mb-2 flex items-center gap-1.5">
+                            <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i> ${idx + 1}. ${item.title}
+                        </h4>
+                        ${locationBadge}
+                        <p class="text-slate-300 text-xs leading-relaxed bg-slate-950/40 p-3 rounded-lg border border-slate-800">${item.actionPlan}</p>
+                    `;
+                    corrContainer.appendChild(div);
+                });
+            } else {
+                corrContainer.innerHTML = '<p class="text-slate-400 text-sm text-center py-8">No specific corrections listed.</p>';
+            }
+
+            document.getElementById('resultsContainer').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        // Export Report as Markdown
+        function exportReport() {
+            if (!currentAnalysisData) return;
+            
+            let markdown = `# Peer-Review Critique & Improvement Report\n`;
+            markdown += `**Title:** ${currentAnalysisData.articleTitle}\n`;
+            markdown += `**Rigor Score:** ${currentAnalysisData.rigorScore}/10\n\n`;
+            markdown += `## Overview Summary\n${currentAnalysisData.overviewSummary}\n\n`;
+            
+            markdown += `## Narrative & Organization\n${currentAnalysisData.narrativeOrganizationComment}\n\n`;
+            markdown += `## Methods & Validity\n${currentAnalysisData.methodsComment}\n\n`;
+            markdown += `## Study Limitations & Scope\n${currentAnalysisData.limitationsComment}\n\n`;
+
+            markdown += `## Shortcomings & Weaknesses\n`;
+            currentAnalysisData.shortcomings?.forEach((s, i) => {
+                markdown += `### ${i+1}. ${s.title} [${s.severity} Priority]\n`;
+                markdown += `*Category:* ${s.category} | *Location:* ${s.pageNumber || 'N/A'}, ${s.lineNumber || 'N/A'}\n`;
+                markdown += `${s.description}\n\n`;
+            });
+
+            markdown += `## Typographical & Grammatical Errors\n`;
+            currentAnalysisData.typographicalErrors?.forEach((t, i) => {
+                markdown += `### ${i+1}. [${t.errorType}]\n`;
+                markdown += `*Location:* ${t.pageNumber || 'N/A'}, ${t.lineNumber || 'N/A'}\n`;
+                markdown += `- **Faulty:** "${t.faultyText}"\n`;
+                markdown += `- **Suggested Fix:** "${t.suggestedFix}"\n`;
+                markdown += `- **Explanation:** ${t.explanation}\n\n`;
+            });
+
+            markdown += `## How to Correct Them (Action Plan)\n`;
+            currentAnalysisData.corrections?.forEach((c, i) => {
+                markdown += `### ${i+1}. ${c.title}\n`;
+                markdown += `*Category:* ${c.category} | *Location:* ${c.pageNumber || 'N/A'}, ${c.lineNumber || 'N/A'}\n`;
+                markdown += `${c.actionPlan}\n\n`;
+            });
+
+            const blob = new Blob([markdown], { type: 'text/markdown' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${currentAnalysisData.articleTitle.replace(/[^a-zA-Z0-9]/g, '_').substring(0, 30)}_Critique.md`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showNotification("Report exported successfully as Markdown!", "success");
+        }
+
+        // Export Report as PDF using jsPDF
+        function exportReportPDF() {
+            if (!currentAnalysisData) {
+                showNotification("No analysis data available to export.", "error");
+                return;
+            }
+
+            try {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({
+                    orientation: 'portrait',
+                    unit: 'mm',
+                    format: 'a4'
+                });
+
+                const pageWidth = doc.internal.pageSize.getWidth();
+                const pageHeight = doc.internal.pageSize.getHeight();
+                const margin = 15;
+                const maxLineWidth = pageWidth - (margin * 2);
+                let y = 20;
+
+                // Helper for page break checks
+                function checkPageBreak(neededSpace) {
+                    if (y + neededSpace > pageHeight - margin) {
+                        doc.addPage();
+                        y = 20;
+                    }
+                }
+
+                // Header / Title
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(16);
+                doc.setTextColor(30, 41, 59);
+                doc.text("ScholarCritique AI - Peer Review Report", margin, y);
+                y += 8;
+
+                doc.setFontSize(12);
+                doc.setTextColor(51, 65, 85);
+                const titleLines = doc.splitTextToSize(`Title: ${currentAnalysisData.articleTitle || "Untitled"}`, maxLineWidth);
+                doc.text(titleLines, margin, y);
+                y += (titleLines.length * 6) + 4;
+
+                doc.setFont("helvetica", "normal");
+                doc.setFontSize(10);
+                doc.setTextColor(100, 116, 139);
+                doc.text(`Rigor Score: ${currentAnalysisData.rigorScore || "--"}/10`, margin, y);
+                y += 10;
+
+                // Section helper
+                function addSection(title, content) {
+                    if (!content) return;
+                    checkPageBreak(15);
+                    doc.setFont("helvetica", "bold");
+                    doc.setFontSize(11);
+                    doc.setTextColor(30, 41, 59);
+                    doc.text(title, margin, y);
+                    y += 6;
+
+                    doc.setFont("helvetica", "normal");
+                    doc.setFontSize(9);
+                    doc.setTextColor(71, 85, 105);
+                    const lines = doc.splitTextToSize(content, maxLineWidth);
+                    checkPageBreak(lines.length * 5 + 6);
+                    doc.text(lines, margin, y);
+                    y += (lines.length * 5) + 8;
+                }
+
+                addSection("Overview Summary", currentAnalysisData.overviewSummary);
+                addSection("Narrative & Organization", currentAnalysisData.narrativeOrganizationComment);
+                addSection("Methods & Validity", currentAnalysisData.methodsComment);
+                addSection("Study Limitations & Scope", currentAnalysisData.limitationsComment);
+
+                // Shortcomings
+                if (currentAnalysisData.shortcomings && currentAnalysisData.shortcomings.length > 0) {
+                    checkPageBreak(15);
+                    doc.setFont("helvetica", "bold");
+                    doc.setFontSize(11);
+                    doc.setTextColor(30, 41, 59);
+                    doc.text("Shortcomings & Weaknesses", margin, y);
+                    y += 6;
+
+                    currentAnalysisData.shortcomings.forEach((s, idx) => {
+                        checkPageBreak(20);
+                        doc.setFont("helvetica", "bold");
+                        doc.setFontSize(9);
+                        doc.setTextColor(15, 23, 42);
+                        doc.text(`${idx + 1}. ${s.title} [${s.severity || 'Moderate'} Priority]`, margin, y);
+                        y += 5;
+
+                        doc.setFont("helvetica", "italic");
+                        doc.setFontSize(8);
+                        doc.setTextColor(100, 116, 139);
+                        doc.text(`Category: ${s.category || 'General'} | Location: ${s.pageNumber || 'N/A'}, ${s.lineNumber || 'N/A'}`, margin, y);
+                        y += 5;
+
+                        doc.setFont("helvetica", "normal");
+                        doc.setFontSize(9);
+                        doc.setTextColor(71, 85, 105);
+                        const descLines = doc.splitTextToSize(s.description, maxLineWidth);
+                        doc.text(descLines, margin, y);
+                        y += (descLines.length * 5) + 6;
+                    });
+                }
+
+                // Typo errors
+                if (currentAnalysisData.typographicalErrors && currentAnalysisData.typographicalErrors.length > 0) {
+                    checkPageBreak(15);
+                    doc.setFont("helvetica", "bold");
+                    doc.setFontSize(11);
+                    doc.setTextColor(30, 41, 59);
+                    doc.text("Typographical & Grammatical Errors", margin, y);
+                    y += 6;
+
+                    currentAnalysisData.typographicalErrors.forEach((t, idx) => {
+                        checkPageBreak(20);
+                        doc.setFont("helvetica", "bold");
+                        doc.setFontSize(9);
+                        doc.setTextColor(15, 23, 42);
+                        doc.text(`${idx + 1}. [${t.errorType || 'Typo'}] - Location: ${t.pageNumber || 'N/A'}, ${t.lineNumber || 'N/A'}`, margin, y);
+                        y += 5;
+
+                        doc.setFont("helvetica", "normal");
+                        doc.setFontSize(8);
+                        doc.setTextColor(185, 28, 28);
+                        doc.text(`Faulty: "${t.faultyText}"`, margin, y);
+                        y += 4;
+
+                        doc.setTextColor(16, 185, 129);
+                        doc.text(`Suggested: "${t.suggestedFix}"`, margin, y);
+                        y += 5;
+
+                        doc.setTextColor(71, 85, 105);
+                        const explLines = doc.splitTextToSize(t.explanation, maxLineWidth);
+                        doc.text(explLines, margin, y);
+                        y += (explLines.length * 5) + 6;
+                    });
+                }
+
+                // Corrections
+                if (currentAnalysisData.corrections && currentAnalysisData.corrections.length > 0) {
+                    checkPageBreak(15);
+                    doc.setFont("helvetica", "bold");
+                    doc.setFontSize(11);
+                    doc.setTextColor(30, 41, 59);
+                    doc.text("Action Plan & How to Correct", margin, y);
+                    y += 6;
+
+                    currentAnalysisData.corrections.forEach((c, idx) => {
+                        checkPageBreak(20);
+                        doc.setFont("helvetica", "bold");
+                        doc.setFontSize(9);
+                        doc.setTextColor(15, 23, 42);
+                        doc.text(`${idx + 1}. ${c.title}`, margin, y);
+                        y += 5;
+
+                        doc.setFont("helvetica", "italic");
+                        doc.setFontSize(8);
+                        doc.setTextColor(100, 116, 139);
+                        doc.text(`Category: ${c.category || 'Action'} | Location: ${c.pageNumber || 'N/A'}, ${c.lineNumber || 'N/A'}`, margin, y);
+                        y += 5;
+
+                        doc.setFont("helvetica", "normal");
+                        doc.setFontSize(9);
+                        doc.setTextColor(71, 85, 105);
+                        const planLines = doc.splitTextToSize(c.actionPlan, maxLineWidth);
+                        doc.text(planLines, margin, y);
+                        y += (planLines.length * 5) + 6;
+                    });
+                }
+
+                const safeFileName = (currentAnalysisData.articleTitle || "Research_Article").replace(/[^a-zA-Z0-9]/g, '_').substring(0, 30);
+                doc.save(`${safeFileName}_Critique_Report.pdf`);
+                showNotification("PDF report downloaded successfully!", "success");
+            } catch (err) {
+                console.error(err);
+                showNotification("Failed to generate PDF. Please try exporting as Markdown.", "error");
+            }
+        }
+    </script>
+</body>
+</html>
